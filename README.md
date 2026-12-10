@@ -44,7 +44,7 @@ GEMINI_API_KEY = "your-gemini-key"
 - Nothing is edited in OpenStreetMap.
 
 ## Connect
-[LinkedIn]([PASTE-YOUR-LINKEDIN-LINK](https://www.linkedin.com/in/sabiha-shaikh-ss06/))
+[LinkedIn]([(https://www.linkedin.com/in/sabiha-shaikh-ss06/)])
 
 ---
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
