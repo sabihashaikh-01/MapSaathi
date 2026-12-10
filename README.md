@@ -43,8 +43,5 @@ GEMINI_API_KEY = "your-gemini-key"
 - Reviews last for one session. Download the CSV to keep them.
 - Nothing is edited in OpenStreetMap.
 
-## Connect
-[LinkedIn]([https://www.linkedin.com/in/sabiha-shaikh-ss06/])
-
 ---
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
