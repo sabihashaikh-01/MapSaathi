@@ -104,12 +104,22 @@ def load_issues(area):
 
 
 @st.cache_data(show_spinner="Getting a second opinion...")
-def ai_opinion(record, key, model):
+def ai_opinion(record, key, model, provider):
     prompt = (
         "You are a map data quality reviewer. A rule flagged this OpenStreetMap feature. "
         "Using only the data given, reply in JSON with keys verdict (Correct, Wrong or Unsure), "
         "reason (one sentence) and next_step (one sentence). Never invent names or facts.\n" + record
     )
+    if provider == "Groq":
+        response = requests.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {key}"},
+            json={"model": model, "messages": [{"role": "user", "content": prompt}],
+                  "response_format": {"type": "json_object"}},
+            timeout=60,
+        )
+        response.raise_for_status()
+        return json.loads(response.json()["choices"][0]["message"]["content"])
     response = requests.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         headers={"x-goog-api-key": key},
@@ -166,26 +176,45 @@ with review:
     st.link_button("Inspect on OpenStreetMap", f"https://www.openstreetmap.org/{row.id}")
     st.json(json.loads(row.tags), expanded=False)
 
-    api_key = secret("GEMINI_API_KEY")
+    providers = {
+        "Groq": (secret("GROQ_API_KEY"), secret("GROQ_MODEL", "openai/gpt-oss-20b")),
+        "Gemini": (secret("GEMINI_API_KEY"), secret("GEMINI_MODEL", "gemini-3.8-flash")),
+    }
+    ready = [name for name, (key, _) in providers.items() if key]
     opinions = st.session_state.setdefault("opinions", {})
-    if not api_key:
-        st.info("Add GEMINI_API_KEY to the app secrets to turn on the AI reviewer.")
+    opinion, provider = None, ""
+    if not ready:
+        st.info("Add GROQ_API_KEY or GEMINI_API_KEY to the app secrets to turn on the AI reviewer.")
     elif st.button("Ask for a second opinion", disabled=len(opinions) >= 20):
-        try:
-            record = json.dumps({"issue": row.issue, "tags": json.loads(row.tags)}, sort_keys=True)
-            opinions[key_id] = ai_opinion(record, api_key, secret("GEMINI_MODEL", "gemini-3.8-flash"))
-        except (requests.RequestException, ValueError, KeyError, IndexError):
-            st.error("The AI reviewer did not answer. Check the key and model name, or try again shortly.")
-    opinion = opinions.get(key_id)
-    if opinion:
-        st.success(f"AI says {opinion.get('verdict')}. {opinion.get('reason')} Next: {opinion.get('next_step')}")
+        record = json.dumps({"issue": row.issue, "tags": json.loads(row.tags)}, sort_keys=True)
+        failures = []
+        for name in ready:  # Groq first, then Gemini
+            api_key, model = providers[name]
+            try:
+                answer = ai_opinion(record, api_key, model, name)
+                if not isinstance(answer, dict) or answer.get("verdict") not in ("Correct", "Wrong", "Unsure"):
+                    raise ValueError("Unexpected reply")
+                opinions[key_id] = (name, answer)
+                break
+            except requests.HTTPError as e:
+                failures.append(f"{name} error {e.response.status_code}")
+            except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as e:
+                failures.append(f"{name}: {type(e).__name__}")
+        if key_id not in opinions:
+            st.error("No AI reviewer answered. " + "; ".join(failures))
+        elif failures:
+            st.caption("Switched to the backup reviewer. " + "; ".join(failures))
+    if key_id in opinions:
+        provider, opinion = opinions[key_id]
+        st.success(f"{provider} says {opinion.get('verdict')}. {opinion.get('reason')} Next: {opinion.get('next_step')}")
 
     with st.form("verdict", clear_on_submit=True):
         verdict = st.radio("What is your call?", ["Correct", "Wrong", "Unsure"], horizontal=True)
         note = st.text_input("What evidence supports it?")
         if st.form_submit_button("Record my verdict"):
             reviews[key_id] = {"id": row.id, "issue": row.issue, "verdict": verdict,
-                               "ai_verdict": (opinion or {}).get("verdict", ""), "note": note}
+                               "ai_verdict": (opinion or {}).get("verdict", ""),
+                               "reviewer": provider if opinion else "", "note": note}
             st.session_state["saved"] = True
             st.rerun()
 
