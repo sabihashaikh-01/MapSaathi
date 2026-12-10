@@ -3,7 +3,7 @@
 **Better maps start with better checks.**
 AI-assisted quality review for OpenStreetMap data in Hyderabad.
 
-### 👉 [Try the live app](PASTE-YOUR-STREAMLIT-LINK)
+### 👉 [Try the live app](https://mapsaathi-dqfuqkfhmfx69jbym8cmnn.streamlit.app/)
 
 ## What it does
 - 🔍 **Flags** missing names, opening hours, speed limits and possible duplicates
@@ -44,7 +44,7 @@ GEMINI_API_KEY = "your-gemini-key"
 - Nothing is edited in OpenStreetMap.
 
 ## Connect
-[LinkedIn](PASTE-YOUR-LINKEDIN-LINK)
+[LinkedIn]([PASTE-YOUR-LINKEDIN-LINK](https://www.linkedin.com/in/sabiha-shaikh-ss06/))
 
 ---
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
